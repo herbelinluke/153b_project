@@ -1,0 +1,91 @@
+/*
+ * ECE 153B
+ *
+ * Name(s):
+ * Section:
+ * Project
+ */
+
+#include "stm32l476xx.h"
+#include "SysClock.h"
+#include "SysTimer.h"
+#include "LED.h"
+#include "DMA.h"
+#include "UART.h"
+#include "motor.h"
+#include "SPI.h"
+#include "I2C.h"
+#include "accelerometer.h"
+#include <stdio.h>
+#include "string.h"
+
+#define TC74_ADDR (0x48 << 1)
+
+static char buffer[IO_SIZE];
+
+void UART_onInput(char* inputs, uint32_t size) {
+	char msg[64];
+	
+	for (uint32_t i = 0; i < (size); i++) {
+		if (inputs[i] == '\r' || inputs[i] == '\n') {
+			inputs[i] = '\0';
+			break;
+		}
+	}
+	if (strcmp(inputs, "cw") == 0) {
+		setDire(1);
+		sprintf(msg, "Motor: clockwise\r\n");
+	}    
+	else if (strcmp(inputs, "ccw") == 0)   {
+		setDire(2);
+		sprintf(msg, "Motor: counterclockwise\r\n");
+	}          
+	else if (strcmp(inputs, "stop") == 0)   {
+		setDire(0);
+		sprintf(msg, "Motor: stopped\r\n");
+	}            
+	else {
+		sprintf(msg, "Unknown command: %s\r\n", inputs);
+	}          
+	UART_print(msg);	
+}
+
+int main(void) {
+	// Switch System Clock = 80 MHz
+	System_Clock_Init(); 
+	Motor_Init();
+	SysTick_Init();
+	UART2_Init();
+	LED_Init();	
+	SPI1_GPIO_Init();
+	SPI1_Init();
+	initAcc();
+	I2C_GPIO_Init();
+	I2C_Initialization();
+	double x, y, z;
+	uint8_t cmd = 0x00, temp;
+	
+	sprintf(buffer, "Program Starts.\r\n");
+	
+	UART_print(buffer);
+	while(1) {
+		UART_print("1\r\n");
+		I2C_SendData(I2C1, TC74_ADDR, &cmd, 1);
+		UART_print("2\r\n");
+		I2C_ReceiveData(I2C1, TC74_ADDR, &temp, 1);
+		UART_print("3\r\n");
+		readValues(&x, &y, &z);
+		UART_print("4\r\n");
+		I2C_SendData(I2C1, TC74_ADDR, &cmd, 1);
+		I2C_ReceiveData(I2C1, TC74_ADDR, &temp, 1);
+		readValues(&x, &y, &z);
+		sprintf(buffer, "Temp: %d C | Acc: %.2f, %.2f, %.2f\r\n", (int8_t)temp, x, y, z);
+		UART_print(buffer);
+		LED_Toggle();
+		delay(1000);
+		LED_Toggle();
+		delay(1000);
+	}
+}
+
+
