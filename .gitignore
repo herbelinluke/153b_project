@@ -1,0 +1,15 @@
+# Keil build outputs
+**/Objects/
+**/Listings/
+**/DebugConfig/*.dbgconf
+**/*.uvguix.*
+**/EventRecorderStub.scvd
+**/RTE/Device/**/*.dbgconf.base*
+
+# Huge datasheet (not project source; keep Project.pdf)
+STM32L476VGT6 Reference manual.pdf
+
+# OS junk
+.DS_Store
+Thumbs.db
+*.txt.bak

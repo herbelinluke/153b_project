@@ -1,0 +1,57 @@
+ECE 153B — Bluetooth / USART1 debug notes (saved before Part C on USART2)
+============================================================================
+
+Context
+-------
+Part B DMA UART was working on USART2 (USB VCP). We then tried HC-05 on USART1
+(PB6 TX / PB7 RX) and chased LED-not-blinking / garbage / no-text issues.
+
+What was useful (keep in mind when switching back to USART1)
+------------------------------------------------------------
+1. Init USART1 instead of USART2:
+     UART1_GPIO_Init(); UART1_Init(); USART_Init(USART1);
+   DMA: USART1_TX = DMA1 Channel 4, request 2 (CSELR).
+   USART2_TX = DMA1 Channel 7, request 2.
+
+2. I2C must stay on PB8/PB9 (AF4) so it does not conflict with Bluetooth PB6/PB7.
+   Lab 4 had used PB6/PB7 for I2C — that wiring must move for Part C + BT.
+
+3. I2C wait loops must exit on NACKF. A missing/wrong-wired TC74 used to hang
+   forever in TXIS wait, so the main loop (and LED) never ran.
+
+4. DMA TX reliability fixes that helped (still in UART.c):
+   - Software tx_busy flag (DMA EN clears before last UART bit shifts out)
+   - Enable USART TCIE only while a TX is in progress; clear when idle
+   - Clear DMA GIF / USART TC before starting a transfer
+
+5. Optional blocking polled TX (UART_write_blocking) was added only to separate
+   "wiring/baud dead" from "DMA broken". Not required for Part B/C grading.
+
+6. HC-05 junk/"invalid" characters in Termite → almost always baud mismatch.
+   - MCU+Termite must match HC-05 *Data Mode* baud (AT+UART? while in AT mode).
+   - AT Command Mode itself is always 38400 8N1 (see Project.pdf Appendix A).
+   - Try UART_BAUD 9600 or 38400; set Termite to the same.
+
+7. HC-05 LED:
+   - Project: Data Mode ≈ rapid 2 Hz blink; AT Mode ≈ slow blink every ~2 s.
+   - Double-blink then long pause often means not connected / not solid data link.
+   - Many clones go solid when a host is actually connected.
+
+8. After MCU reset, HC-05 can drop the first UART bytes; a short delay before the
+   first print helps, but is not a substitute for correct baud/wiring.
+
+9. Reset "invalid byte" alone is normal TX-line glitch; ignore if other text is fine.
+
+10. Termite's own "Connected to COMx" is not firmware output.
+
+Wiring reminder (USART1 + HC-05)
+--------------------------------
+  PB6 USART1_TX → HC-05 RX
+  PB7 USART1_RX → HC-05 TX
+  GND common; EN/KEY not held high except for AT rename.
+
+To re-enable Bluetooth later
+----------------------------
+  In main: call UART1_* / USART_Init(USART1) instead of UART2.
+  Match UART_BAUD in UART.h to AT+UART? and Termite.
+  Keep I2C on PB8/PB9.
